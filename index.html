@@ -73,6 +73,8 @@ td.n span{color:var(--mu);font-weight:400;margin-left:6px}
   <button data-t="w" class="on">الأسبوع</button>
   <button data-t="m">نجم الشهر</button>
   <button data-t="r">الطلاب</button>
+  <button data-t="h">حلقات السبع</button>
+  <button data-t="x">نتائج الامتحانات</button>
 </div>
 <div id="app"></div>
 </div>
@@ -80,18 +82,20 @@ td.n span{color:var(--mu);font-weight:400;margin-left:6px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,onSnapshot,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,onSnapshot,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 // ===== الصق إعدادات Firebase هنا (firebaseConfig) =====
 const firebaseConfig={apiKey:"AIzaSyAGNmLzkN3UGk7_Y05uilWcrhFYVrjkf3E",authDomain:"buuga-xisabta-quran.firebaseapp.com",projectId:"buuga-xisabta-quran",appId:"1:160076528862:web:18db9686eab8201d99d64f"};
 // =====================================================
 const DAYS=['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء'];
 const SURAHS=['سورة الفاتحة','سورة البقرة','سورة آل عمران','سورة النساء','سورة المائدة','سورة الأنعام','سورة الأعراف','سورة الأنفال','سورة التوبة','سورة يونس','سورة هود','سورة يوسف','سورة الرعد','سورة إبراهيم','سورة الحجر','سورة النحل','سورة الإسراء','سورة الكهف','سورة مريم','سورة طه','سورة الأنبياء','سورة الحج','سورة المؤمنون','سورة النور','سورة الفرقان','سورة الشعراء','سورة النمل','سورة القصص','سورة العنكبوت','سورة الروم','سورة لقمان','سورة السجدة','سورة الأحزاب','سورة سبأ','سورة فاطر','سورة يس','سورة الصافات','سورة ص','سورة الزمر','سورة غافر','سورة فصلت','سورة الشورى','سورة الزخرف','سورة الدخان','سورة الجاثية','سورة الأحقاف','سورة محمد','سورة الفتح','سورة الحجرات','سورة ق','سورة الذاريات','سورة الطور','سورة النجم','سورة القمر','سورة الرحمن','سورة الواقعة','سورة الحديد','سورة المجادلة','سورة الحشر','سورة الممتحنة','سورة الصف','سورة الجمعة','سورة المنافقون','سورة التغابن','سورة الطلاق','سورة التحريم','سورة الملك','سورة القلم','سورة الحاقة','سورة المعارج','سورة نوح','سورة الجن','سورة المزمل','سورة المدثر','سورة القيامة','سورة الإنسان','سورة المرسلات','سورة النبأ','سورة النازعات','سورة عبس','سورة التكوير','سورة الانفطار','سورة المطففين','سورة الانشقاق','سورة البروج','سورة الطارق','سورة الأعلى','سورة الغاشية','سورة الفجر','سورة البلد','سورة الشمس','سورة الليل','سورة الضحى','سورة الشرح','سورة التين','سورة العلق','سورة القدر','سورة البينة','سورة الزلزلة','سورة العاديات','سورة القارعة','سورة التكاثر','سورة العصر','سورة الهمزة','سورة الفيل','سورة قريش','سورة الماعون','سورة الكوثر','سورة الكافرون','سورة النصر','سورة المسد','سورة الإخلاص','سورة الفلق','سورة الناس'];
-const surahOpts=`<option value=""></option>${SURAHS.map(s=>`<option value="${s}">${s}</option>`).join('')}`;
+const surahSel=(cur)=>`<option value=""></option>${SURAHS.map(s=>`<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('')}`;
+const KH_VALS=['','✓ سليم','✗ خطأ','M مراجعة','F غياب جزئي'];
+const khOpts=(cur)=>KH_VALS.map((v,i)=>`<option value="${i===0?'':String(i)}"${(cur===undefined?'':String(cur))===(i===0?'':String(i))?' selected':''}>${v}</option>`).join('');
 const p=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 const satOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={roster:[],rec:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})();
+let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',examYear=new Date().getFullYear().toString();
 const MK=[['','·'],['ok','✓'],['x','✗'],['M','M'],['F','F'],['-','-']];
 const sel=(j,sid,v)=>`<select class="m m-${esc(v)}" data-k="d${j}" data-s="${sid}">${MK.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}${v&&!MK.some(o=>o[0]===v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}</select>`;
 let me='',T=null,tOk=false;
@@ -115,7 +119,7 @@ function render(){
     const rows=S.roster.filter(s=>vis(s)&&(!cf||s.cls===cf)).map((s,i)=>{const r=S.rec[k+'_'+s.id]||{d:[]};
       return `<tr><td class="n"><span>${i+1}</span><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}" style="width:calc(100% - 26px)"></td>
       <td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td>
-      <td><select class="ar" data-k="su" data-s="${s.id}" style="width:90px;padding:3px">${surahOpts.replace(`value="${esc(s.surah)}"`,`value="${esc(s.surah)}" selected`)}</select></td>
+      <td><select class="ar" data-k="su" data-s="${s.id}" style="width:110px;padding:3px">${surahSel(s.surah)}</select></td>
       ${DAYS.map((_,j)=>`<td>${sel(j,s.id,r.d[j]||'')}</td>`).join('')}
       <td><input type="number" min="0" inputmode="numeric" data-k="e" data-s="${s.id}" value="${esc(r.e??'')}" placeholder="${(r.d||[]).filter(v=>v==='x').length||''}" class="er"></td>
       <td class="tot">${(st[s.id]||{err:0}).err}</td>
@@ -133,17 +137,99 @@ function render(){
     <p class="sub">طريقة الترتيب: الأكثر علامات ✓ أولًا، ثم الأقل أخطاءً. «مجموع الأخطاء» = الرقم المكتوب في خانة «أخطاء» أسبوعيًا، وإن تُرك فارغًا تُحسب علامات ✗ لذلك الأسبوع.</p>`;
   }else{
     $('app').innerHTML=`<div class="bar"><button class="pri" data-a="add">+ طالب جديد</button></div>
-    <div class="wrap"><table style="min-width:560px"><thead><tr><th>#</th><th></th><th>الاسم</th><th>الفصل</th><th>السورة</th><th></th></tr></thead><tbody>${(()=>{const L=S.roster.filter(vis);return L.map((s,i)=>`<tr><td><input type="number" min="1" max="${L.length}" data-k="pos" data-s="${s.id}" value="${i+1}" style="width:48px;text-align:center"></td><td style="white-space:nowrap"><button data-a="up" data-s="${s.id}" ${i===0?'disabled':''} style="padding:3px 8px;font-size:13px">▲</button><button data-a="down" data-s="${s.id}" ${i===L.length-1?'disabled':''} style="padding:3px 8px;font-size:13px">▼</button></td><td><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}"></td><td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td><td><select class="ar" data-k="su" data-s="${s.id}" style="min-width:120px;padding:3px">${surahOpts.replace(`value="${esc(s.surah)}"`,`value="${esc(s.surah)}" selected`)}</select></td><td><button data-a="del" data-s="${s.id}">${armed===s.id?'تأكيد ✕':'حذف'}</button></td></tr>`).join('')})()}</tbody></table></div>
+    <div class="wrap"><table style="min-width:560px"><thead><tr><th>#</th><th></th><th>الاسم</th><th>الفصل</th><th>السورة</th><th></th></tr></thead><tbody>${(()=>{const L=S.roster.filter(vis);return L.map((s,i)=>`<tr><td><input type="number" min="1" max="${L.length}" data-k="pos" data-s="${s.id}" value="${i+1}" style="width:48px;text-align:center"></td><td style="white-space:nowrap"><button data-a="up" data-s="${s.id}" ${i===0?'disabled':''} style="padding:3px 8px;font-size:13px">▲</button><button data-a="down" data-s="${s.id}" ${i===L.length-1?'disabled':''} style="padding:3px 8px;font-size:13px">▼</button></td><td><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}"></td><td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td><td><select class="ar" data-k="su" data-s="${s.id}" style="min-width:140px;padding:3px">${surahSel(s.surah)}</select></td><td><button data-a="del" data-s="${s.id}">${armed===s.id?'تأكيد ✕':'حذف'}</button></td></tr>`).join('')})()}</tbody></table></div>
     <p class="sub">لتحريك طالب: اضغط ▲ أو ▼ لتحريكه خانة واحدة، أو اكتب رقمًا جديدًا في عمود # لنقله مباشرة لذلك الترتيب.</p>
     <div class="star" style="font-size:14px"><b>استيراد طلاب</b> <span class="sub">— سطر لكل طالب: الاسم | السورة | الفصل (اختياري)</span><input id="impcls" placeholder="اسم الفصل لجميع الأسطر (اختياري)، مثال: الفصل الثاني" value="${esc(cf)}" style="margin:8px 0"><textarea id="imp" dir="rtl" style="margin:8px 0"></textarea><button class="pri" data-a="imp">استيراد</button></div>
     ${isAdmin()?`<div class="star" style="font-size:14px"><b>تعيين فصل للطلاب الذين بلا فصل</b><input id="bulkcls" value="الفصل الأول المسائي" style="margin:8px 0"><button class="pri" data-a="bulk">تعيين</button></div>`:''}
     ${isAdmin()?`<div class="star" style="font-size:14px"><b>المعلمون والفصول</b> <span class="sub">— سطر لكل معلم: البريد | فصل ، فصل. اكتب * بدل الفصول للمدير (كل الفصول)</span><textarea id="tch" dir="ltr" style="margin:8px 0">${esc(tLines())}</textarea><button class="pri" data-a="tsave">حفظ</button></div>`:''}`;
+  }else if(tab==='h'){
+    // حلقات السبع
+    const hList=Object.values(S.halaqat).filter(h=>isAdmin()||h.teacher===me).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    const today=iso(new Date()).slice(0,10);
+    if(!curHalqa&&hList.length)curHalqa=hList[0].id;
+    const ch=S.halaqat[curHalqa]||null;
+    const sessKey=today+'_'+curHalqa;
+    const sess=S.hsess[sessKey]||{students:[]};
+    const hStudents=ch?(ch.students||[]):[];
+    $('app').innerHTML=`
+    <div class="bar">
+      <button class="pri" data-a="hadd">+ خلقة جديدة</button>
+      ${hList.length?`<select data-k="hsel" style="padding:7px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
+        ${hList.map(h=>`<option value="${h.id}"${h.id===curHalqa?' selected':''}>${esc(h.name)}</option>`).join('')}
+      </select>`:''}
+    </div>
+    ${ch?`
+    <div class="star" style="font-size:14px;margin-bottom:8px">
+      <b>اسم الحلقة:</b> <input data-k="hname" data-h="${ch.id}" value="${esc(ch.name)}" style="width:180px">
+      ${isAdmin()?`<span style="margin-right:12px"><b>المعلم:</b> <input data-k="hteacher" data-h="${ch.id}" value="${esc(ch.teacher||'')}" style="width:180px"></span>`:''}
+      <button data-a="hdel" data-h="${ch.id}" style="margin-right:12px;background:var(--er);color:#fff;border:none;padding:5px 12px;border-radius:7px">${armed==='hdel_'+ch.id?'تأكيد ✕':'حذف الحلقة'}</button>
+    </div>
+    <div class="bar" style="margin-bottom:4px">
+      <b>تاريخ الجلسة:</b>
+      <input type="date" data-k="hsdate" value="${today}" style="padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
+    </div>
+    <div class="wrap"><table style="min-width:500px">
+      <thead><tr><th>#</th><th>اسم الطالب</th><th>KH 1</th><th>KH 2</th><th>KH 3</th><th>غائب</th><th></th></tr></thead>
+      <tbody>
+      ${hStudents.map((st,i)=>{const sr=sess.students?sess.students.find(x=>x.sid===st.id)||{}:{};return `<tr>
+        <td>${i+1}</td>
+        <td><input data-k="hstn" data-h="${ch.id}" data-si="${st.id}" value="${esc(st.name)}" style="min-width:130px"></td>
+        <td><select data-k="hkh1" data-h="${ch.id}" data-si="${st.id}" data-sess="${sessKey}" style="padding:3px">${khOpts(sr.kh1)}</select></td>
+        <td><select data-k="hkh2" data-h="${ch.id}" data-si="${st.id}" data-sess="${sessKey}" style="padding:3px">${khOpts(sr.kh2)}</select></td>
+        <td><select data-k="hkh3" data-h="${ch.id}" data-si="${st.id}" data-sess="${sessKey}" style="padding:3px">${khOpts(sr.kh3)}</select></td>
+        <td><input type="checkbox" data-k="hmaqan" data-h="${ch.id}" data-si="${st.id}" data-sess="${sessKey}" ${sr.maqan?'checked':''}></td>
+        <td><button data-a="hsdel" data-h="${ch.id}" data-si="${st.id}">${armed==='hsdel_'+ch.id+'_'+st.id?'تأكيد ✕':'حذف'}</button></td>
+      </tr>`}).join('')}
+      </tbody>
+    </table></div>
+    <div style="margin:10px 0">
+      <button class="pri" data-a="hsadd" data-h="${ch.id}">+ إضافة طالب</button>
+    </div>`:'<p class="sub">أنشئ حلقة جديدة بالزر أعلاه.</p>'}`;
+  }else if(tab==='x'){
+    // نتائج الامتحانات
+    const myStudents=S.roster.filter(vis);
+    const years=[...new Set(Object.values(S.exams).map(e=>e.year))].sort().reverse();
+    if(!years.includes(examYear)&&years.length)examYear=years[0];
+    const curExams=Object.values(S.exams).filter(e=>e.year===examYear&&myStudents.some(s=>s.id===e.sid));
+    const examMap={};curExams.forEach(e=>{examMap[e.sid]=e});
+    $('app').innerHTML=`
+    <div class="bar">
+      <b>السنة الدراسية:</b>
+      <input data-k="examyr" value="${esc(examYear)}" style="width:80px;padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
+    </div>
+    <div class="wrap"><table style="min-width:600px">
+      <thead><tr><th>#</th><th>اسم الطالب</th><th>الفصل</th><th>الامتحان الأول</th><th>الامتحان الثاني</th><th>الامتحان الثالث</th><th>الملاحظات</th></tr></thead>
+      <tbody>
+      ${myStudents.map((s,i)=>{const ex=examMap[s.id]||{};return `<tr>
+        <td>${i+1}</td>
+        <td class="n"><bdi class="ar">${esc(s.name)}</bdi></td>
+        <td>${esc(s.cls||'')}</td>
+        <td><input data-k="ex1" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex1||'')}" placeholder="—" style="width:70px;text-align:center"></td>
+        <td><input data-k="ex2" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex2||'')}" placeholder="—" style="width:70px;text-align:center"></td>
+        <td><input data-k="ex3" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex3||'')}" placeholder="—" style="width:70px;text-align:center"></td>
+        <td><input data-k="exnote" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.note||'')}" placeholder="ملاحظة..." style="min-width:120px"></td>
+      </tr>`}).join('')}
+      </tbody>
+    </table></div>
+    <p class="sub">اكتب الدرجة في كل خانة واضغط Enter أو انتقل للخانة التالية — يُحفظ تلقائيًا.</p>`;
   }
 }
 async function persist(kind,obj){
   if(!fs){flash('Firebase غير مضبوط',1);return}
-  try{if(kind==='t')await setDoc(doc(fs,'teachers','main'),{list:T});else if(kind==='r')await setDoc(doc(fs,'roster','main'),{list:S.roster});else await setDoc(doc(fs,'records',obj.id),obj);flash('تم الحفظ ✓')}
-  catch(e){flash('تعذّر الحفظ: '+(e.code||'خطأ'),1)}
+  try{
+    if(kind==='t')await setDoc(doc(fs,'teachers','main'),{list:T});
+    else if(kind==='r')await setDoc(doc(fs,'roster','main'),{list:S.roster});
+    else if(kind==='h')await setDoc(doc(fs,'halaqat',obj.id),obj);
+    else if(kind==='hs')await setDoc(doc(fs,'hsess',obj.id),obj);
+    else if(kind==='ex')await setDoc(doc(fs,'exams',obj.id),obj);
+    else await setDoc(doc(fs,'records',obj.id),obj);
+    flash('تم الحفظ ✓')
+  }catch(e){flash('تعذّر الحفظ: '+(e.code||'خطأ'),1)}
+}
+async function persistHDel(hid){
+  if(!fs)return;
+  try{await deleteDoc(doc(fs,'halaqat',hid));flash('تم حذف الحلقة ✓')}
+  catch(e){flash('تعذّر الحذف: '+(e.code||'خطأ'),1)}
 }
 document.addEventListener('change',e=>{
   const t=e.target,k=t.dataset.k,sid=t.dataset.s;if(!k)return;
@@ -152,6 +238,16 @@ document.addEventListener('change',e=>{
   if(k==='mo'){month=t.value||month;render();return}
   if(k==='mo2'){month2=t.value||'';render();return}
   if(k==='su'||k==='rn'||k==='cl'){const s=S.roster.find(x=>x.id===sid);if(!s)return;if(k==='su')s.surah=t.value;else if(k==='cl')s.cls=t.value.trim();else s.name=t.value;persist('r');return}
+  // حلقات
+  if(k==='hsel'){curHalqa=t.value;render();return}
+  if(k==='hsdate'){const h=S.halaqat[curHalqa];if(!h)return;const sessKey=t.value+'_'+curHalqa;const sess=S.hsess[sessKey]||{id:sessKey,hid:curHalqa,date:t.value,students:[]};S.hsess[sessKey]=sess;render();return}
+  if(k==='hname'){const h=S.halaqat[t.dataset.h];if(!h)return;h.name=t.value;persist('h',h);return}
+  if(k==='hteacher'){const h=S.halaqat[t.dataset.h];if(!h)return;h.teacher=t.value.toLowerCase().trim();persist('h',h);return}
+  if(k==='hstn'){const h=S.halaqat[t.dataset.h];if(!h)return;const st=h.students.find(x=>x.id===t.dataset.si);if(!st)return;st.name=t.value;persist('h',h);return}
+  if(k==='hkh1'||k==='hkh2'||k==='hkh3'||k==='hmaqan'){const sessKey=t.dataset.sess,hid=t.dataset.h,sid=t.dataset.si;const sess=S.hsess[sessKey]||(S.hsess[sessKey]={id:sessKey,hid,date:sessKey.slice(0,10),students:[]});let sr=sess.students.find(x=>x.sid===sid);if(!sr){sr={sid};sess.students.push(sr)}if(k==='hmaqan')sr.maqan=t.checked;else sr[k]=t.value;persist('hs',sess);return}
+  // امتحانات
+  if(k==='examyr'){examYear=t.value.trim();render();return}
+  if(k==='ex1'||k==='ex2'||k==='ex3'||k==='exnote'){const yr=t.dataset.yr,si=t.dataset.s;const eid=si+'_'+yr;const ex=S.exams[eid]||(S.exams[eid]={id:eid,sid:si,year:yr});ex[k]=t.value;persist('ex',ex);return}
   if(k==='pos'){const L=S.roster.filter(vis);const vi=L.findIndex(x=>x.id===sid);if(vi<0)return;let to=parseInt(t.value,10);if(isNaN(to))to=vi+1;to=Math.max(1,Math.min(L.length,to))-1;if(to!==vi){const target=L[to];const fi=S.roster.findIndex(x=>x.id===sid);const[item]=S.roster.splice(fi,1);const nfi=S.roster.findIndex(x=>x.id===target.id);const at=to<vi?nfi:nfi+1;S.roster.splice(at,0,item);persist('r')}render();return}
   const id=iso(wk)+'_'+sid,r=S.rec[id]||(S.rec[id]={id,wk:iso(wk),sid,m:iso(wk).slice(0,7),d:['','','','',''],e:'',h:''});
   if(k[0]==='d')r.d[+k[1]]=t.value;else if(k==='e')r.e=t.value;else if(k==='h')r.h=t.value;
@@ -173,17 +269,26 @@ document.addEventListener('click',e=>{
   else if(a==='imp'){let n=0;for(const l of $('imp').value.split('\n').map(x=>x.trim()).filter(Boolean)){const [nm,su,cl]=l.split('|').map(x=>x.trim());const c=cl||$('impcls').value.trim()||(mine()&&mine().length===1?mine()[0]:'');if(!nm||S.roster.some(x=>x.name===nm)||(mine()&&!mine().includes(c)))continue;S.roster.push({id:'s'+Date.now().toString(36)+(n++),name:nm,surah:su||'',cls:c})}if(n)persist('r');flash('تم استيراد '+n+' طالب')}
   else if(a==='add'){S.roster.push({id:'s'+Date.now().toString(36),name:'',surah:'',cls:cf||(mine()||[])[0]||''});persist('r')}
   else if(a==='del'){if(armed===b.dataset.s){S.roster=S.roster.filter(x=>x.id!==armed);armed=null;persist('r')}else armed=b.dataset.s}
+  // حلقات السبع
+  else if(a==='hadd'){const id='h'+Date.now().toString(36);S.halaqat[id]={id,name:'حلقة جديدة',teacher:me,students:[]};curHalqa=id;persist('h',S.halaqat[id])}
+  else if(a==='hdel'){const hid=b.dataset.h;const key='hdel_'+hid;if(armed===key){delete S.halaqat[hid];if(curHalqa===hid)curHalqa='';armed=null;persistHDel(hid)}else armed=key}
+  else if(a==='hsadd'){const hid=b.dataset.h;const h=S.halaqat[hid];if(!h)return;h.students=h.students||[];h.students.push({id:'hs'+Date.now().toString(36),name:''});persist('h',h)}
+  else if(a==='hsdel'){const hid=b.dataset.h,sid=b.dataset.si;const key='hsdel_'+hid+'_'+sid;const h=S.halaqat[hid];if(!h)return;if(armed===key){h.students=h.students.filter(x=>x.id!==sid);armed=null;persist('h',h)}else armed=key}
+  // نتائج الامتحانات — handled via change listener
   else if(a==='up'||a==='down'){const sid=b.dataset.s,dir=a==='up'?-1:1;const L=S.roster.filter(vis);const vi=L.findIndex(x=>x.id===sid);const ni=vi+dir;if(vi<0||ni<0||ni>=L.length)return;const neighbor=L[ni];const fi=S.roster.findIndex(x=>x.id===sid);const[item]=S.roster.splice(fi,1);const nfi=S.roster.findIndex(x=>x.id===neighbor.id);const at=dir<0?nfi:nfi+1;S.roster.splice(at,0,item);persist('r')}
   render();
 });
 document.addEventListener('focusout',()=>{setTimeout(()=>{if(dirty&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))render()},50)});
 function soft(){if(document.activeElement&&document.activeElement.tagName==='INPUT')dirty=true;else render()}
 let app,auth,fs,unsubs=[];
-function stop(){unsubs.forEach(u=>u());unsubs=[];S={roster:[],rec:{}};T=null;tOk=false}
+function stop(){unsubs.forEach(u=>u());unsubs=[];S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}};T=null;tOk=false}
 function start(){
   unsubs.push(onSnapshot(doc(fs,'teachers','main'),sn=>{T=sn.exists()?(sn.data().list||[]):null;tOk=true;soft()},()=>{tOk=true;flash('تعذّر قراءة المعلمين',1)}));
   unsubs.push(onSnapshot(doc(fs,'roster','main'),sn=>{S.roster=sn.exists()?(sn.data().list||[]):[];soft()},()=>flash('تعذّر قراءة الطلاب',1)));
   unsubs.push(onSnapshot(collection(fs,'records'),qs=>{const o={};qs.docs.forEach(d=>{o[d.id]=d.data()});S.rec=o;soft()},()=>flash('تعذّر قراءة السجلات',1)));
+  unsubs.push(onSnapshot(collection(fs,'halaqat'),qs=>{const o={};qs.docs.forEach(d=>{o[d.id]=d.data()});S.halaqat=o;soft()},()=>flash('تعذّر قراءة الحلقات',1)));
+  unsubs.push(onSnapshot(collection(fs,'hsess'),qs=>{const o={};qs.docs.forEach(d=>{o[d.id]=d.data()});S.hsess=o;soft()},()=>flash('تعذّر قراءة جلسات الحلقات',1)));
+  unsubs.push(onSnapshot(collection(fs,'exams'),qs=>{const o={};qs.docs.forEach(d=>{o[d.id]=d.data()});S.exams=o;soft()},()=>flash('تعذّر قراءة الامتحانات',1)));
 }
 if(!String(firebaseConfig.apiKey).startsWith('PASTE')){
   app=initializeApp(firebaseConfig);auth=getAuth(app);fs=getFirestore(app);
