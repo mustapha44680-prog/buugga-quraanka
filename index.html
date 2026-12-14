@@ -62,7 +62,8 @@ td.n span{color:var(--mu);font-weight:400;margin-left:6px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.s{opacity:1}
 .star{background:var(--hl);border:1px solid var(--ac);border-radius:10px;padding:12px;margin:10px 0;font-size:16px}
-@media print{.bar,button,#toast{display:none!important}input{border:0}body{padding:0}}
+.ponly{display:none}
+@media print{.bar,button,#toast{display:none!important}input{border:0}body{padding:0}.ponly{display:block!important;text-align:center;margin:0 0 8px}.wrap{overflow:visible!important}}
 </style></head>
 <body>
 <h1>دفتر حساب دروس القرآن الكريم — Salahuddin Al-Ayyubi</h1>
@@ -95,7 +96,7 @@ const p=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 const satOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),examYear=new Date().getFullYear().toString();
+let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),hView='in',hFrom=iso(new Date()).slice(0,8)+'01',hTo=iso(new Date()).slice(0,10),exSort=false,examYear=new Date().getFullYear().toString();
 const MK=[['','·'],['ok','✓'],['x','✗'],['M','M'],['F','F'],['-','-']];
 const sel=(j,sid,v)=>`<select class="m m-${esc(v)}" data-k="d${j}" data-s="${sid}">${MK.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}${v&&!MK.some(o=>o[0]===v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}</select>`;
 let me='',T=null,tOk=false;
@@ -151,12 +152,30 @@ function render(){
     const sessKey=today+'_'+curHalqa;
     const sess=S.hsess[sessKey]||{students:[]};
     const hStudents=ch?(ch.students||[]):[];
+    const hTog=`<button data-a="hview" data-v="in"${hView==='in'?' class="pri"':''}>تسجيل</button><button data-a="hview" data-v="rep"${hView==='rep'?' class="pri"':''}>تقرير وطباعة</button>`;
+    if(hView==='rep'&&ch){
+      const dIn='padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)';
+      const dates=Object.values(S.hsess).filter(x=>x.hid===curHalqa&&x.date>=hFrom&&x.date<=hTo).map(x=>x.date).sort();
+      const cellOf=(sid,d)=>{const q=S.hsess[d+'_'+curHalqa];const r=(q&&(q.students||[]).find(x=>x.sid===sid))||{};return r.maqan?'A':r.hifz==='ok'?'ok':r.hifz==='x'?'x':''};
+      const SYM={A:['غ','#c0392b'],ok:['✓','#1a7a4a'],x:['✗','#c0392b'],'':['—','#999']};
+      const rows=hStudents.map((st,i)=>{let ok=0,xx=0,ab=0;
+        const cells=dates.map(d=>{const c=cellOf(st.id,d);if(c==='A')ab++;else if(c==='ok')ok++;else if(c==='x')xx++;return '<td style="text-align:center;color:'+SYM[c][1]+';font-weight:bold">'+SYM[c][0]+'</td>'}).join('');
+        const bl=dates.length-ok-xx-ab;
+        return '<tr><td>'+(i+1)+'</td><td class="n"><bdi class="ar">'+esc(st.name)+'</bdi></td>'+cells+'<td class="tot">'+ok+'</td><td class="tot">'+xx+'</td><td class="tot">'+ab+'</td><td class="tot">'+bl+'</td></tr>'}).join('');
+      const heads=dates.map(d=>'<th><bdi dir="ltr">'+d.slice(5)+'</bdi></th>').join('');
+      $('app').innerHTML=`<div class="bar"><button class="pri" data-a="hadd">+ خلقة جديدة</button><select data-k="hsel" style="padding:7px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">${hList.map(h=>`<option value="${h.id}"${h.id===curHalqa?' selected':''}>${esc(h.name)}</option>`).join('')}</select>${hTog}</div>
+      <div class="bar"><b>من</b><input type="date" data-k="hfrom" value="${hFrom}" style="${dIn}"><b>إلى</b><input type="date" data-k="hto" value="${hTo}" style="${dIn}"><button data-a="hweek">هذا الأسبوع</button><button data-a="hmonth">هذا الشهر</button><button class="pri" data-a="print">طباعة</button></div>
+      <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>${esc(ch.name)} — تقرير حلقة السبع — من <bdi dir="ltr">${hFrom}</bdi> إلى <bdi dir="ltr">${hTo}</bdi></div></div>
+      ${dates.length?`<div class="wrap"><table><thead><tr><th>#</th><th>الطالب</th>${heads}<th>✓ حفظ</th><th>✗ لم يحفظ</th><th>غائب</th><th>بدون تسجيل</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="sub">عدد الأيام المسجلة في هذه الفترة: ${dates.length}. ✓ = حفظ السبع، ✗ = حضر ولم يحفظ، غ = غائب، — = لم يُسجَّل له شيء.</p>`:'<p class="sub">لا توجد جلسات مسجلة في هذه الفترة لهذه الحلقة.</p>'}`;
+      return;
+    }
     $('app').innerHTML=`
     <div class="bar">
       <button class="pri" data-a="hadd">+ خلقة جديدة</button>
       ${hList.length?`<select data-k="hsel" style="padding:7px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
         ${hList.map(h=>`<option value="${h.id}"${h.id===curHalqa?' selected':''}>${esc(h.name)}</option>`).join('')}
-      </select>`:''}
+      </select>`:''}${hTog}
     </div>
     ${ch?`
     <div class="star" style="font-size:14px;margin-bottom:8px">
@@ -195,26 +214,41 @@ function render(){
     if(!years.includes(examYear)&&years.length)examYear=years[0];
     const curExams=Object.values(S.exams).filter(e=>e.year===examYear&&myStudents.some(s=>s.id===e.sid));
     const examMap={};curExams.forEach(e=>{examMap[e.sid]=e});
+    const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',','.').replace('٫','.'));return isNaN(n)?null:n};
+    const info={};myStudents.forEach(s=>{const ex=examMap[s.id]||{};const v=[ex.ex1,ex.ex2,ex.ex3].map(num).filter(n=>n!==null);const t=v.reduce((a,b)=>a+b,0);info[s.id]={t,c:v.length,avg:v.length?t/v.length:null}});
+    const ranked=myStudents.filter(s=>info[s.id].c>0);
+    ranked.forEach(s=>{info[s.id].rank=1+ranked.filter(o=>info[o.id].avg>info[s.id].avg+1e-9).length});
+    const MED={1:'🥇',2:'🥈',3:'🥉'};
+    const top=ranked.filter(s=>info[s.id].rank<=3).sort((a,b)=>info[a.id].rank-info[b.id].rank);
+    const fmt=n=>String(+n.toFixed(1));
+    const shown=exSort?[...myStudents].sort((a,b)=>(info[a.id].rank||999)-(info[b.id].rank||999)):myStudents;
     $('app').innerHTML=`
     <div class="bar">
       <b>السنة الدراسية:</b>
       <input data-k="examyr" value="${esc(examYear)}" style="width:80px;padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
+      <button data-a="exsort"${exSort?' class="pri"':''}>ترتيب حسب المعدل</button>
+      <button class="pri" data-a="print">طباعة</button>
     </div>
-    <div class="wrap"><table style="min-width:600px">
-      <thead><tr><th>#</th><th>اسم الطالب</th><th>الفصل</th><th>الامتحان الأول</th><th>الامتحان الثاني</th><th>الامتحان الثالث</th><th>الملاحظات</th></tr></thead>
+    <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>نتائج الامتحانات — السنة الدراسية ${esc(examYear)}</div></div>
+    ${top.length?`<div class="star">🏆 <b>الأوائل:</b> ${top.map(s=>`${MED[info[s.id].rank]} <bdi class="ar">${esc(s.name)}</bdi> (${fmt(info[s.id].avg)})`).join(' ، ')}</div>`:''}
+    <div class="wrap"><table style="min-width:700px">
+      <thead><tr><th>#</th><th>اسم الطالب</th><th>الفصل</th><th>الامتحان الأول</th><th>الامتحان الثاني</th><th>الامتحان الثالث</th><th>المجموع</th><th>المعدل</th><th>الترتيب</th><th>الملاحظات</th></tr></thead>
       <tbody>
-      ${myStudents.map((s,i)=>{const ex=examMap[s.id]||{};return `<tr>
+      ${shown.map((s,i)=>{const ex=examMap[s.id]||{};const inf=info[s.id];const rk=inf.rank;return `<tr${rk&&rk<=3?' style="background:rgba(212,175,55,.2)"':''}>
         <td>${i+1}</td>
         <td class="n"><bdi class="ar">${esc(s.name)}</bdi></td>
         <td>${esc(s.cls||'')}</td>
         <td><input data-k="ex1" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex1||'')}" placeholder="—" style="width:70px;text-align:center"></td>
         <td><input data-k="ex2" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex2||'')}" placeholder="—" style="width:70px;text-align:center"></td>
         <td><input data-k="ex3" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex3||'')}" placeholder="—" style="width:70px;text-align:center"></td>
+        <td class="tot">${inf.c?fmt(inf.t):''}</td>
+        <td class="tot">${inf.c?fmt(inf.avg):''}</td>
+        <td class="tot" style="font-size:16px">${rk?(MED[rk]||'')+' '+rk:''}</td>
         <td><input data-k="exnote" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.note||'')}" placeholder="ملاحظة..." style="min-width:120px"></td>
       </tr>`}).join('')}
       </tbody>
     </table></div>
-    <p class="sub">اكتب الدرجة في كل خانة واضغط Enter أو انتقل للخانة التالية — يُحفظ تلقائيًا.</p>`;
+    <p class="sub">اكتب الدرجة في كل خانة — يُحفظ تلقائيًا. الترتيب حسب معدّل الامتحانات المُدخلة؛ الأوائل الثلاثة عليهم 🥇🥈🥉 (من تساووا في المعدل يشتركون في نفس الترتيب).</p>`;
   }
 }
 async function persist(kind,obj){
@@ -243,6 +277,7 @@ document.addEventListener('change',e=>{
   if(k==='su'||k==='rn'||k==='cl'){const s=S.roster.find(x=>x.id===sid);if(!s)return;if(k==='su')s.surah=t.value;else if(k==='cl')s.cls=t.value.trim();else s.name=t.value;persist('r');return}
   // حلقات
   if(k==='hsel'){curHalqa=t.value;render();return}
+  if(k==='hfrom'||k==='hto'){if(!t.value)return;if(k==='hfrom')hFrom=t.value;else hTo=t.value;render();return}
   if(k==='hsdate'){if(!t.value)return;curHsessDate=t.value;render();return}
   if(k==='hname'){const h=S.halaqat[t.dataset.h];if(!h)return;h.name=t.value;persist('h',h);return}
   if(k==='hteacher'){const h=S.halaqat[t.dataset.h];if(!h)return;h.teacher=t.value.toLowerCase().trim();persist('h',h);return}
@@ -274,6 +309,10 @@ document.addEventListener('click',e=>{
   else if(a==='del'){if(armed===b.dataset.s){S.roster=S.roster.filter(x=>x.id!==armed);armed=null;persist('r')}else armed=b.dataset.s}
   // حلقات السبع — toggle hifz button
   else if(a==='hhifz'){const hid=b.dataset.h,sid=b.dataset.si,sessKey=b.dataset.sess;const cycle={'':{next:'ok'},ok:{next:'x'},x:{next:''}};const nv=(cycle[b.dataset.v]||{next:''}).next;const sess=S.hsess[sessKey]||(S.hsess[sessKey]={id:sessKey,hid,date:sessKey.slice(0,10),students:[]});let sr=sess.students.find(x=>x.sid===sid);if(!sr){sr={sid};sess.students.push(sr)}sr.hifz=nv;persist('hs',sess).then(()=>render());return}
+  else if(a==='hview'){hView=b.dataset.v}
+  else if(a==='hweek'){const s0=satOf(new Date());const e0=new Date(s0);e0.setDate(e0.getDate()+6);hFrom=iso(s0).slice(0,10);hTo=iso(e0).slice(0,10)}
+  else if(a==='hmonth'){hFrom=iso(new Date()).slice(0,8)+'01';hTo=iso(new Date()).slice(0,10)}
+  else if(a==='exsort'){exSort=!exSort}
   else if(a==='hadd'){const id='h'+Date.now().toString(36);S.halaqat[id]={id,name:'حلقة جديدة',teacher:me,students:[]};curHalqa=id;persist('h',S.halaqat[id])}
   else if(a==='hdel'){const hid=b.dataset.h;const key='hdel_'+hid;if(armed===key){delete S.halaqat[hid];if(curHalqa===hid)curHalqa='';armed=null;persistHDel(hid)}else armed=key}
   else if(a==='hsadd'){const hid=b.dataset.h;const h=S.halaqat[hid];if(!h)return;h.students=h.students||[];h.students.push({id:'hs'+Date.now().toString(36),name:''});persist('h',h)}
