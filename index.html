@@ -153,6 +153,11 @@ function render(){
     const sess=S.hsess[sessKey]||{students:[]};
     const hStudents=ch?(ch.students||[]):[];
     const hTog=`<button data-a="hview" data-v="in"${hView==='in'?' class="pri"':''}>تسجيل</button><button data-a="hview" data-v="rep"${hView==='rep'?' class="pri"':''}>تقرير وطباعة</button>`;
+    const hStats=(from,to)=>{const ds=Object.values(S.hsess).filter(x=>x.hid===curHalqa&&x.date>=from&&x.date<=to).map(x=>x.date);return hStudents.map(st=>{let ok=0,xx=0,ab=0;ds.forEach(d=>{const q=S.hsess[d+'_'+curHalqa];const r=(q&&(q.students||[]).find(y=>y.sid===st.id))||{};if(r.maqan)ab++;else if(r.hifz==='ok')ok++;else if(r.hifz==='x')xx++});return {st,ok,xx,ab}})};
+    const hStarBox=(from,to,title)=>{const L=hStats(from,to).filter(r=>r.ok>0).sort((a,b)=>b.ok-a.ok||a.ab-b.ab||a.xx-b.xx);if(!L.length)return '<div class="star">⭐ <b>'+title+':</b> <span class="sub">لا توجد بيانات بعد</span></div>';const b=L[0];const win=L.filter(r=>r.ok===b.ok&&r.ab===b.ab&&r.xx===b.xx);return '<div class="star">⭐ <b>'+title+':</b> '+win.map(r=>'<bdi class="ar">'+esc(r.st.name)+'</bdi>').join(' ، ')+' — ✓ '+b.ok+(b.ab?' · غ '+b.ab:'')+'</div>'};
+    const wkS=satOf(new Date(curHsessDate+'T00:00:00')),wkE=new Date(wkS);wkE.setDate(wkE.getDate()+6);
+    const entryStar=hStarBox(iso(wkS),iso(wkE),'نجم الأسبوع ('+iso(wkS).slice(5)+' ← '+iso(wkE).slice(5)+')');
+    const fD=new Date(hFrom+'T00:00:00'),isWk=fD.getDay()===6&&hTo===iso(new Date(fD.getFullYear(),fD.getMonth(),fD.getDate()+6));
     if(hView==='rep'&&ch){
       const dIn='padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)';
       const dates=Object.values(S.hsess).filter(x=>x.hid===curHalqa&&x.date>=hFrom&&x.date<=hTo).map(x=>x.date).sort();
@@ -166,6 +171,7 @@ function render(){
       $('app').innerHTML=`<div class="bar"><button class="pri" data-a="hadd">+ خلقة جديدة</button><select data-k="hsel" style="padding:7px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">${hList.map(h=>`<option value="${h.id}"${h.id===curHalqa?' selected':''}>${esc(h.name)}</option>`).join('')}</select>${hTog}</div>
       <div class="bar"><b>من</b><input type="date" data-k="hfrom" value="${hFrom}" style="${dIn}"><b>إلى</b><input type="date" data-k="hto" value="${hTo}" style="${dIn}"><button data-a="hweek">هذا الأسبوع</button><button data-a="hmonth">هذا الشهر</button><button class="pri" data-a="print">طباعة</button></div>
       <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>${esc(ch.name)} — تقرير حلقة السبع — من <bdi dir="ltr">${hFrom}</bdi> إلى <bdi dir="ltr">${hTo}</bdi></div></div>
+      ${hStarBox(hFrom,hTo,isWk?'نجم الأسبوع':'نجم الفترة')}
       ${dates.length?`<div class="wrap"><table><thead><tr><th>#</th><th>الطالب</th>${heads}<th>✓ حفظ</th><th>✗ لم يحفظ</th><th>غائب</th><th>بدون تسجيل</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="sub">عدد الأيام المسجلة في هذه الفترة: ${dates.length}. ✓ = حفظ السبع، ✗ = حضر ولم يحفظ، غ = غائب، — = لم يُسجَّل له شيء.</p>`:'<p class="sub">لا توجد جلسات مسجلة في هذه الفترة لهذه الحلقة.</p>'}`;
       return;
@@ -187,6 +193,7 @@ function render(){
       <b>تاريخ الجلسة:</b>
       <input type="date" data-k="hsdate" value="${today}" style="padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
     </div>
+    ${entryStar}
     <div class="wrap"><table style="min-width:500px">
       <thead><tr><th>#</th><th>اسم الطالب</th><th style="min-width:90px">الحفظ</th><th style="min-width:70px">غائب</th><th></th></tr></thead>
       <tbody>
