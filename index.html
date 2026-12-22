@@ -63,7 +63,7 @@ td.n span{color:var(--mu);font-weight:400;margin-left:6px}
 #toast.s{opacity:1}
 .star{background:var(--hl);border:1px solid var(--ac);border-radius:10px;padding:12px;margin:10px 0;font-size:16px}
 .ponly{display:none}
-@media print{.bar,button,#toast{display:none!important}input{border:0}body{padding:0}.ponly{display:block!important;text-align:center;margin:0 0 8px}.wrap{overflow:visible!important}}
+@media print{.bar,button,#toast{display:none!important}input{border:0}body{padding:0}.ponly{display:block!important;text-align:center;margin:0 0 8px}.wrap{overflow:visible!important}.pgb{break-before:page}}
 </style></head>
 <body>
 <h1>دفتر حساب دروس القرآن الكريم — Salahuddin Al-Ayyubi</h1>
@@ -99,7 +99,7 @@ const p=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 const satOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),hView='in',hFrom=iso(new Date()).slice(0,8)+'01',hTo=iso(new Date()).slice(0,10),exSort=false,examYear=new Date().getFullYear().toString();
+let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),hView='in',hFrom=iso(new Date()).slice(0,8)+'01',hTo=iso(new Date()).slice(0,10),exSort=false,exCls='',examYear=new Date().getFullYear().toString();
 const MK=[['','·'],['ok','✓'],['x','✗'],['M','M'],['F','F'],['-','-']];
 const sel=(j,sid,v)=>`<select class="m m-${esc(v)}" data-k="d${j}" data-s="${sid}">${MK.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}${v&&!MK.some(o=>o[0]===v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}</select>`;
 let me='',T=null,tOk=false;
@@ -140,7 +140,7 @@ function render(){
     <div class="wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>✓</th><th>✗</th><th>M</th><th>F</th><th>-</th><th class="er">مجموع الأخطاء</th></tr></thead><tbody>${rk.map((x,i)=>`<tr><td>${i+1}</td><td class="n"><bdi class="ar">${esc(x.s.name)}</bdi></td><td>${x.ok}</td><td>${x.x}</td><td>${x.M}</td><td>${x.F}</td><td>${x.dash}</td><td class="er">${x.err}</td></tr>`).join('')}</tbody></table></div>
     <p class="sub">طريقة الترتيب: الأكثر علامات ✓ أولًا، ثم الأقل أخطاءً. «مجموع الأخطاء» = الرقم المكتوب في خانة «أخطاء» أسبوعيًا، وإن تُرك فارغًا تُحسب علامات ✗ لذلك الأسبوع.</p>`;
   }else if(tab==='r'){
-    $('app').innerHTML=`<div class="bar"><button class="pri" data-a="add">+ طالب جديد</button><button data-a="sortsurah" data-v="adv">ترتيب: الأبعد عن الناس أولاً</button><button data-a="sortsurah" data-v="new">ترتيب: الأقرب للناس أولاً</button></div>
+    $('app').innerHTML=`<div class="bar"><button class="pri" data-a="add">+ طالب جديد</button><button data-a="sortsurah" data-v="adv">ترتيب: الأبعد عن الناس أولاً</button></div>
     <div class="wrap"><table style="min-width:560px"><thead><tr><th>#</th><th></th><th>الاسم</th><th>الفصل</th><th>السورة</th><th></th></tr></thead><tbody>${(()=>{const L=S.roster.filter(vis);return L.map((s,i)=>`<tr><td><input type="number" min="1" max="${L.length}" data-k="pos" data-s="${s.id}" value="${i+1}" style="width:48px;text-align:center"></td><td style="white-space:nowrap"><button data-a="up" data-s="${s.id}" ${i===0?'disabled':''} style="padding:3px 8px;font-size:13px">▲</button><button data-a="down" data-s="${s.id}" ${i===L.length-1?'disabled':''} style="padding:3px 8px;font-size:13px">▼</button></td><td><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}"></td><td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td><td><select class="ar" data-k="su" data-s="${s.id}" style="min-width:140px;padding:3px">${surahSel(s.surah)}</select></td><td><button data-a="del" data-s="${s.id}">${armed===s.id?'تأكيد ✕':'حذف'}</button></td></tr>`).join('')})()}</tbody></table></div>
     <p class="sub">لتحريك طالب: اضغط ▲ أو ▼ لتحريكه خانة واحدة، أو اكتب رقمًا جديدًا في عمود # لنقله مباشرة لذلك الترتيب.</p>
     <div class="star" style="font-size:14px"><b>استيراد طلاب</b> <span class="sub">— سطر لكل طالب: الاسم | السورة | الفصل (اختياري)</span><input id="impcls" placeholder="اسم الفصل لجميع الأسطر (اختياري)، مثال: الفصل الثاني" value="${esc(cf)}" style="margin:8px 0"><textarea id="imp" dir="rtl" style="margin:8px 0"></textarea><button class="pri" data-a="imp">استيراد</button></div>
@@ -219,46 +219,57 @@ function render(){
     </div>`:'<p class="sub">أنشئ حلقة جديدة بالزر أعلاه.</p>'}`;
   }else if(tab==='x'){
     // نتائج الامتحانات
-    const myStudents=S.roster.filter(vis);
+    const allStudents=S.roster.filter(vis);
+    const clsList=[...new Set(allStudents.map(s=>s.cls||'').filter(Boolean))];
+    if(exCls&&!clsList.includes(exCls))exCls='';
+    const myStudents=exCls?allStudents.filter(s=>s.cls===exCls):allStudents;
     const years=[...new Set(Object.values(S.exams).map(e=>e.year))].sort().reverse();
     if(!years.includes(examYear)&&years.length)examYear=years[0];
-    const curExams=Object.values(S.exams).filter(e=>e.year===examYear&&myStudents.some(s=>s.id===e.sid));
+    const curExams=Object.values(S.exams).filter(e=>e.year===examYear&&allStudents.some(s=>s.id===e.sid));
     const examMap={};curExams.forEach(e=>{examMap[e.sid]=e});
     const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',','.').replace('٫','.'));return isNaN(n)?null:n};
-    const info={};myStudents.forEach(s=>{const ex=examMap[s.id]||{};const v=[ex.ex1,ex.ex2,ex.ex3].map(num).filter(n=>n!==null);const t=v.reduce((a,b)=>a+b,0);info[s.id]={t,c:v.length,avg:v.length?t/v.length:null}});
-    const ranked=myStudents.filter(s=>info[s.id].c>0);
-    ranked.forEach(s=>{info[s.id].rank=1+ranked.filter(o=>info[o.id].avg>info[s.id].avg+1e-9).length});
+    const info={};allStudents.forEach(s=>{const ex=examMap[s.id]||{};const v=[ex.ex1,ex.ex2,ex.ex3].map(num).filter(n=>n!==null);const t=v.reduce((a,b)=>a+b,0);info[s.id]={t,c:v.length,avg:v.length?t/v.length:null}});
+    const grade=avg=>{if(avg==null)return '';const r=Math.round(avg);return r>=91?'ممتاز':r>=81?'جيد جدا':r>=70?'جيد':r>=50?'مقبول':r>=40?'ضعيف':'ضعيف جدا'};
     const MED={1:'🥇',2:'🥈',3:'🥉'};
-    const top=ranked.filter(s=>info[s.id].rank<=3).sort((a,b)=>info[a.id].rank-info[b.id].rank);
     const fmt=n=>String(+n.toFixed(1));
-    const shown=exSort?[...myStudents].sort((a,b)=>(info[a.id].rank||999)-(info[b.id].rank||999)):myStudents;
-    $('app').innerHTML=`
-    <div class="bar">
-      <b>السنة الدراسية:</b>
-      <input data-k="examyr" value="${esc(examYear)}" style="width:80px;padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)">
-      <button data-a="exsort"${exSort?' class="pri"':''}>ترتيب حسب المعدل</button>
-      <button class="pri" data-a="print">طباعة</button>
-    </div>
-    <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>نتائج الامتحانات — السنة الدراسية ${esc(examYear)}</div></div>
-    ${top.length?`<div class="star">🏆 <b>الأوائل:</b> ${top.map(s=>`${MED[info[s.id].rank]} <bdi class="ar">${esc(s.name)}</bdi> (${fmt(info[s.id].avg)})`).join(' ، ')}</div>`:''}
-    <div class="wrap"><table style="min-width:700px">
-      <thead><tr><th>#</th><th>اسم الطالب</th><th>الفصل</th><th>الامتحان الأول</th><th>الامتحان الثاني</th><th>الامتحان الثالث</th><th>المجموع</th><th>المعدل</th><th>الترتيب</th><th>الملاحظات</th></tr></thead>
+    const gnames=exCls?[exCls]:[...clsList,...(allStudents.some(s=>!s.cls)?['']:[])];
+    const sections=gnames.map((g,gi)=>{
+      const L=myStudents.filter(s=>(s.cls||'')===g);
+      if(!L.length)return '';
+      const ranked=L.filter(s=>info[s.id].c>0);
+      ranked.forEach(s=>{info[s.id].rank=1+ranked.filter(o=>info[o.id].avg>info[s.id].avg+1e-9).length});
+      const top=ranked.filter(s=>info[s.id].rank<=3).sort((a,b)=>info[a.id].rank-info[b.id].rank);
+      const shown=exSort?[...L].sort((a,b)=>(info[a.id].rank||999)-(info[b.id].rank||999)):L;
+      return `<h3 class="${gi?'pgb':''}" style="margin:16px 0 6px">${esc(g||'بدون فصل')} <span class="sub">(${L.length})</span></h3>
+      ${top.length?`<div class="star">🏆 <b>الأوائل:</b> ${top.map(s=>`${MED[info[s.id].rank]} <bdi class="ar">${esc(s.name)}</bdi> (${fmt(info[s.id].avg)})`).join(' ، ')}</div>`:''}
+      <div class="wrap"><table style="min-width:680px">
+      <thead><tr><th>#</th><th>اسم الطالب</th><th>الامتحان الأول</th><th>الامتحان الثاني</th><th>الامتحان الثالث</th><th>المجموع</th><th>المعدل</th><th>الترتيب</th><th>الملاحظات</th></tr></thead>
       <tbody>
       ${shown.map((s,i)=>{const ex=examMap[s.id]||{};const inf=info[s.id];const rk=inf.rank;return `<tr${rk&&rk<=3?' style="background:rgba(212,175,55,.2)"':''}>
         <td>${i+1}</td>
         <td class="n"><bdi class="ar">${esc(s.name)}</bdi></td>
-        <td>${esc(s.cls||'')}</td>
         <td><input data-k="ex1" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex1||'')}" placeholder="—" style="width:70px;text-align:center"></td>
         <td><input data-k="ex2" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex2||'')}" placeholder="—" style="width:70px;text-align:center"></td>
         <td><input data-k="ex3" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.ex3||'')}" placeholder="—" style="width:70px;text-align:center"></td>
         <td class="tot">${inf.c?fmt(inf.t):''}</td>
         <td class="tot">${inf.c?fmt(inf.avg):''}</td>
         <td class="tot" style="font-size:16px">${rk?(MED[rk]||'')+' '+rk:''}</td>
-        <td><input data-k="exnote" data-s="${s.id}" data-yr="${examYear}" value="${esc(ex.note||'')}" placeholder="ملاحظة..." style="min-width:120px"></td>
+        <td class="tot">${grade(inf.avg)}</td>
       </tr>`}).join('')}
       </tbody>
-    </table></div>
-    <p class="sub">اكتب الدرجة في كل خانة — يُحفظ تلقائيًا. الترتيب حسب معدّل الامتحانات المُدخلة؛ الأوائل الثلاثة عليهم 🥇🥈🥉 (من تساووا في المعدل يشتركون في نفس الترتيب).</p>`;
+      </table></div>`}).join('');
+    const sel='padding:6px;border-radius:8px;background:var(--card);color:var(--tx);border:1px solid var(--bd)';
+    $('app').innerHTML=`
+    <div class="bar">
+      <b>السنة الدراسية:</b>
+      <input data-k="examyr" value="${esc(examYear)}" style="width:80px;${sel}">
+      ${clsList.length?`<select data-k="excls" style="${sel}"><option value="">كل الفصول (كل فصل منفصل)</option>${clsList.map(c=>`<option value="${esc(c)}"${c===exCls?' selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
+      <button data-a="exsort"${exSort?' class="pri"':''}>ترتيب حسب المعدل</button>
+      <button class="pri" data-a="print">طباعة</button>
+    </div>
+    <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>نتائج الامتحانات — السنة الدراسية ${esc(examYear)}</div></div>
+    ${sections||'<p class="sub">لا يوجد طلاب.</p>'}
+    <p class="sub">اكتب الدرجة في كل خانة — يُحفظ تلقائيًا. الترتيب والأوائل الثلاثة (🥇🥈🥉) داخل كل فصل حسب معدّل الامتحانات المُدخلة (من تساووا في المعدل يشتركون في نفس الترتيب). الملاحظات تُحسب من المعدل: 91–100 ممتاز، 81–90 جيد جدا، 70–80 جيد، 50–69 مقبول، 40–49 ضعيف، 1–39 ضعيف جدا (يُقرَّب المعدل لأقرب عدد صحيح).</p>`;
   }
 }
 async function persist(kind,obj){
@@ -294,6 +305,7 @@ document.addEventListener('change',e=>{
   if(k==='hstn'){const h=S.halaqat[t.dataset.h];if(!h)return;const st=h.students.find(x=>x.id===t.dataset.si);if(!st)return;st.name=t.value;persist('h',h);return}
   if(k==='hmaqan'){const sessKey=t.dataset.sess,hid=t.dataset.h,sid=t.dataset.si;const sess=S.hsess[sessKey]||(S.hsess[sessKey]={id:sessKey,hid,date:sessKey.slice(0,10),students:[]});let sr=sess.students.find(x=>x.sid===sid);if(!sr){sr={sid};sess.students.push(sr)}sr.maqan=t.checked;persist('hs',sess);return}
   // امتحانات
+  if(k==='excls'){exCls=t.value;render();return}
   if(k==='examyr'){examYear=t.value.trim();render();return}
   if(k==='ex1'||k==='ex2'||k==='ex3'||k==='exnote'){const yr=t.dataset.yr,si=t.dataset.s;const eid=si+'_'+yr;const ex=S.exams[eid]||(S.exams[eid]={id:eid,sid:si,year:yr});ex[k]=t.value;persist('ex',ex);return}
   if(k==='pos'){const L=S.roster.filter(vis);const vi=L.findIndex(x=>x.id===sid);if(vi<0)return;let to=parseInt(t.value,10);if(isNaN(to))to=vi+1;to=Math.max(1,Math.min(L.length,to))-1;if(to!==vi){const target=L[to];const fi=S.roster.findIndex(x=>x.id===sid);const[item]=S.roster.splice(fi,1);const nfi=S.roster.findIndex(x=>x.id===target.id);const at=to<vi?nfi:nfi+1;S.roster.splice(at,0,item);persist('r')}render();return}
