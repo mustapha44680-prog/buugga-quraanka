@@ -99,7 +99,7 @@ const p=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 const satOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),hView='in',hFrom=iso(new Date()).slice(0,8)+'01',hTo=iso(new Date()).slice(0,10),exSort=false,exCls='',examYear=new Date().getFullYear().toString();
+let S={roster:[],rec:{},halaqat:{},hsess:{},exams:{}},wk=satOf(new Date()),tab='w',month=iso(wk).slice(0,7),month2='',db=null,dirty=false,armed=null,cf=(()=>{try{return localStorage.getItem('cf')||''}catch(e){return ''}})(),curHalqa='',curHsessDate=iso(new Date()).slice(0,10),hView='in',hFrom=iso(new Date()).slice(0,8)+'01',hTo=iso(new Date()).slice(0,10),exSort=true,exCls='',examYear=new Date().getFullYear().toString();
 const MK=[['','·'],['ok','✓'],['x','✗'],['M','M'],['F','F'],['-','-']];
 const sel=(j,sid,v)=>`<select class="m m-${esc(v)}" data-k="d${j}" data-s="${sid}">${MK.map(o=>`<option value="${o[0]}"${o[0]===v?' selected':''}>${o[1]}</option>`).join('')}${v&&!MK.some(o=>o[0]===v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}</select>`;
 let me='',T=null,tOk=false;
@@ -108,12 +108,84 @@ const isAdmin=()=>{if(T===null)return true;const e=T.find(x=>x.e===me);return !!
 const vis=s=>{const m=mine();return !m||m.includes(s.cls)};
 const tLines=()=>T===null?me+' | *':T.map(x=>x.e+' | '+(x.c==='*'?'*':x.c.join(' ، '))).join('\n');
 const $=id=>document.getElementById(id);
+//PDF-START
+const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
+const loadJs=src=>new Promise((res,rej)=>{const old=document.querySelector('script[data-lib="'+src+'"]');if(old&&old.dataset.ok)return res();const sc=old||document.createElement('script');sc.addEventListener('load',()=>{sc.dataset.ok='1';res()});sc.addEventListener('error',()=>rej(new Error('load '+src)));if(!old){sc.src=src;sc.dataset.lib=src;document.head.appendChild(sc)}});
+function doPrint(){if(!isMobile()){window.print();return}makePdf().catch(e=>{console.error(e);flash('تعذّر إنشاء PDF — ستُفتح الطباعة العادية',1);setTimeout(()=>window.print(),900)})}
+function pdfDialog(blob,name){
+  const url=URL.createObjectURL(blob);
+  const file=new File([blob],name,{type:'application/pdf'});
+  const can=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  const btn='display:block;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);text-decoration:none;font:inherit;cursor:pointer';
+  d.innerHTML='<div style="background:var(--card);color:var(--tx);border-radius:14px;padding:18px;max-width:340px;width:100%;text-align:center;display:grid;gap:10px"><b>PDF جاهز ✓</b><span class="sub" dir="ltr">'+name+'</span>'+(can?'<button id="pdfShare" style="'+btn+';background:var(--ac);color:#fff;border-color:var(--ac)">مشاركة / حفظ PDF</button>':'')+'<a href="'+url+'" download="'+name+'" style="'+btn+'">تنزيل PDF</a><a href="'+url+'" target="_blank" rel="noopener" style="'+btn+'">فتح PDF</a><button id="pdfX" style="'+btn+'">إغلاق</button></div>';
+  document.body.appendChild(d);
+  const close=()=>{d.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+  d.querySelector('#pdfX').onclick=close;
+  const sh=d.querySelector('#pdfShare');if(sh)sh.onclick=()=>{navigator.share({files:[file],title:name}).catch(()=>{})};
+}
+async function makePdf(){
+  flash('جارٍ إنشاء PDF…');
+  await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const src=$('app');
+  const clone=src.cloneNode(true);clone.removeAttribute('id');
+  const so=[...src.querySelectorAll('select,input')],sc=[...clone.querySelectorAll('select,input')];
+  sc.forEach((e,i)=>{const o=so[i];let txt='';if(e.tagName==='SELECT')txt=o.options[o.selectedIndex]?o.options[o.selectedIndex].text:'';else if(e.type==='checkbox')txt=o.checked?'☑':'☐';else txt=o.value;const sp=document.createElement('span');sp.className=e.className;sp.textContent=txt;e.replaceWith(sp)});
+  clone.querySelectorAll('.bar,button,textarea').forEach(e=>e.remove());
+  clone.querySelectorAll('.ponly').forEach(e=>{e.style.display='block';e.style.textAlign='center';e.style.marginBottom='8px'});
+  if(!clone.querySelector('.ponly')){
+    const end=new Date(wk);end.setDate(end.getDate()+6);
+    const t=tab==='w'?'دفتر الحساب — أسبوع <bdi dir="ltr">'+iso(wk)+' ← '+iso(end)+'</bdi>':tab==='m'?'نجم الشهر — <bdi dir="ltr">'+month+(month2?' → '+month2:'')+'</bdi>':'قائمة الطلاب';
+    const h=document.createElement('div');h.style.cssText='text-align:center;margin-bottom:8px';
+    h.innerHTML='<h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>'+t+'</div>';
+    clone.insertBefore(h,clone.firstChild);
+  }
+  const box=document.createElement('div');
+  box.setAttribute('dir','rtl');
+  box.style.cssText='position:absolute;left:-20000px;top:0;width:max-content;min-width:700px;background:#fff;color:#111;padding:16px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:#fff;--card:#fff;--tx:#111;--mu:#555;--ac:#0f6b4f;--bd:#cfcfc4;--er:#b3261e;--hl:#e6f2ec';
+  const st=document.createElement('style');st.textContent='.pdfbox th{position:static!important}.pdfbox .wrap{overflow:visible!important;border-radius:0}.pdfbox .star{margin:6px 0}';
+  box.className='pdfbox';box.appendChild(st);box.appendChild(clone);
+  document.body.appendChild(box);
+  try{
+    const w=Math.ceil(box.getBoundingClientRect().width);box.style.width=w+'px';
+    const H=Math.ceil(box.getBoundingClientRect().height);
+    const top0=box.getBoundingClientRect().top;
+    const cands=[...box.querySelectorAll('tr,.star,h2,h3')].map(e=>e.getBoundingClientRect().bottom-top0).sort((a,b)=>a-b);
+    const forced=[...box.querySelectorAll('.pgb')].map(e=>e.getBoundingClientRect().top-top0).filter(v=>v>1).sort((a,b)=>a-b);
+    const land=w>820,pw=land?297:210,ph=land?210:297,mar=8;
+    const mmPx=(pw-2*mar)/w,pageH=(ph-2*mar)/mmPx;
+    const scale=Math.max(0.8,Math.min(2,Math.sqrt(14e6/(w*H))));
+    const canvas=await html2canvas(box,{scale,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:w+40});
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
+    let y=0,first=true,guard=0;
+    while(y<H-2&&guard++<200){
+      const limit=y+pageH;let end;
+      const f=forced.find(v=>v>y+1);
+      if(f&&f<=limit)end=f;
+      else if(limit>=H)end=H;
+      else{const c=cands.filter(v=>v>y+pageH*0.4&&v<=limit);end=c.length?c[c.length-1]:limit}
+      const sy=Math.round(y*scale),sh=Math.max(1,Math.min(canvas.height-sy,Math.round((end-y)*scale)));
+      const pc=document.createElement('canvas');pc.width=canvas.width;pc.height=sh;
+      const cx=pc.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,pc.width,sh);cx.drawImage(canvas,0,sy,canvas.width,sh,0,0,canvas.width,sh);
+      if(!first)pdf.addPage();first=false;
+      pdf.addImage(pc.toDataURL('image/jpeg',0.92),'JPEG',mar,mar,pw-2*mar,(end-y)*mmPx);
+      y=end;
+    }
+    const nm={w:'usbuuc',m:'bisha',r:'ardayda',h:'halaqat',x:'natiijo'}[tab]||'buug';
+    pdfDialog(pdf.output('blob'),'buugga-'+nm+'-'+iso(new Date())+'.pdf');
+  }finally{box.remove()}
+}
+//PDF-END
 function flash(t,bad){const e=$('toast');e.textContent=t;e.style.background=bad?'#b3261e':'';e.style.color=bad?'#fff':'';e.className='s';clearTimeout(flash.t);flash.t=setTimeout(()=>e.className='',1800)}
 function stats(m){const o={};for(const r of Object.values(S.rec)){if(r.m!==m)continue;const x=o[r.sid]||(o[r.sid]={days:0,err:0,ok:0,x:0,M:0,F:0,dash:0}),d=r.d||[];x.days+=d.filter(v=>v==='ok').length;x.ok+=d.filter(v=>v==='ok').length;x.x+=d.filter(v=>v==='x').length;x.M+=d.filter(v=>v==='M').length;x.F+=d.filter(v=>v==='F').length;x.dash+=d.filter(v=>v==='-').length;x.err+=(r.e===''||r.e==null)?d.filter(v=>v==='x').length:(Number(r.e)||0)}return o}
 function monthRange(m1,m2){if(!m2||m2===m1)return[m1];if(m2<m1)[m1,m2]=[m2,m1];const out=[m1];let[y,mo]=m1.split('-').map(Number);const[y2,mo2]=m2.split('-').map(Number);let guard=0;while((y<y2||(y===y2&&mo<mo2))&&guard++<36){mo++;if(mo>12){mo=1;y++}out.push(y+'-'+String(mo).padStart(2,'0'))}return out}
 function statsRange(m1,m2){const months=monthRange(m1,m2),o={};for(const m of months){const s=stats(m);for(const sid in s){const x=o[sid]||(o[sid]={days:0,err:0,ok:0,x:0,M:0,F:0,dash:0});for(const k in x)x[k]+=s[sid][k]}}return o}
 function render(){
   dirty=false;const k=iso(wk);
+  S.roster.sort((a,b)=>{const x=surahIdx(a.surah),y=surahIdx(b.surah);return (x<0?999:x)-(y<0?999:y)});
   if(me&&!tOk){$('app').innerHTML='<p class="sub">جارٍ التحميل…</p>';return}
   if(me&&T!==null&&!T.some(x=>x.e===me)){$('app').innerHTML='<div class="star">لم يُخصَّص لك أي فصل بعد. تواصل مع المدير.</div>';return}
   if(tab==='w'){
@@ -140,9 +212,9 @@ function render(){
     <div class="wrap"><table><thead><tr><th>#</th><th>الطالب</th><th>✓</th><th>✗</th><th>M</th><th>F</th><th>-</th><th class="er">مجموع الأخطاء</th></tr></thead><tbody>${rk.map((x,i)=>`<tr><td>${i+1}</td><td class="n"><bdi class="ar">${esc(x.s.name)}</bdi></td><td>${x.ok}</td><td>${x.x}</td><td>${x.M}</td><td>${x.F}</td><td>${x.dash}</td><td class="er">${x.err}</td></tr>`).join('')}</tbody></table></div>
     <p class="sub">طريقة الترتيب: الأكثر علامات ✓ أولًا، ثم الأقل أخطاءً. «مجموع الأخطاء» = الرقم المكتوب في خانة «أخطاء» أسبوعيًا، وإن تُرك فارغًا تُحسب علامات ✗ لذلك الأسبوع.</p>`;
   }else if(tab==='r'){
-    $('app').innerHTML=`<div class="bar"><button class="pri" data-a="add">+ طالب جديد</button><button data-a="sortsurah" data-v="adv">ترتيب: الأبعد عن الناس أولاً</button></div>
-    <div class="wrap"><table style="min-width:560px"><thead><tr><th>#</th><th></th><th>الاسم</th><th>الفصل</th><th>السورة</th><th></th></tr></thead><tbody>${(()=>{const L=S.roster.filter(vis);return L.map((s,i)=>`<tr><td><input type="number" min="1" max="${L.length}" data-k="pos" data-s="${s.id}" value="${i+1}" style="width:48px;text-align:center"></td><td style="white-space:nowrap"><button data-a="up" data-s="${s.id}" ${i===0?'disabled':''} style="padding:3px 8px;font-size:13px">▲</button><button data-a="down" data-s="${s.id}" ${i===L.length-1?'disabled':''} style="padding:3px 8px;font-size:13px">▼</button></td><td><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}"></td><td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td><td><select class="ar" data-k="su" data-s="${s.id}" style="min-width:140px;padding:3px">${surahSel(s.surah)}</select></td><td><button data-a="del" data-s="${s.id}">${armed===s.id?'تأكيد ✕':'حذف'}</button></td></tr>`).join('')})()}</tbody></table></div>
-    <p class="sub">لتحريك طالب: اضغط ▲ أو ▼ لتحريكه خانة واحدة، أو اكتب رقمًا جديدًا في عمود # لنقله مباشرة لذلك الترتيب.</p>
+    $('app').innerHTML=`<div class="bar"><button class="pri" data-a="add">+ طالب جديد</button></div>
+    <div class="wrap"><table style="min-width:560px"><thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>السورة</th><th></th></tr></thead><tbody>${(()=>{const L=S.roster.filter(vis);return L.map((s,i)=>`<tr><td>${i+1}</td><td><input class="ar" data-k="rn" data-s="${s.id}" value="${esc(s.name)}"></td><td><input class="ar" data-k="cl" data-s="${s.id}" value="${esc(s.cls||'')}" style="width:150px"></td><td><select class="ar" data-k="su" data-s="${s.id}" style="min-width:140px;padding:3px">${surahSel(s.surah)}</select></td><td><button data-a="del" data-s="${s.id}">${armed===s.id?'تأكيد ✕':'حذف'}</button></td></tr>`).join('')})()}</tbody></table></div>
+    <p class="sub">الترتيب تلقائي: الطالب الأبعد عن سورة الناس (الأكثر حفظًا) يظهر أولاً، ومن لم تُحدَّد سورته يظهر في الآخر.</p>
     <div class="star" style="font-size:14px"><b>استيراد طلاب</b> <span class="sub">— سطر لكل طالب: الاسم | السورة | الفصل (اختياري)</span><input id="impcls" placeholder="اسم الفصل لجميع الأسطر (اختياري)، مثال: الفصل الثاني" value="${esc(cf)}" style="margin:8px 0"><textarea id="imp" dir="rtl" style="margin:8px 0"></textarea><button class="pri" data-a="imp">استيراد</button></div>
     ${isAdmin()?`<div class="star" style="font-size:14px"><b>تعيين فصل للطلاب الذين بلا فصل</b><input id="bulkcls" value="الفصل الأول المسائي" style="margin:8px 0"><button class="pri" data-a="bulk">تعيين</button></div>`:''}
     ${isAdmin()?`<div class="star" style="font-size:14px"><b>المعلمون والفصول</b> <span class="sub">— سطر لكل معلم: البريد | فصل ، فصل. اكتب * بدل الفصول للمدير (كل الفصول)</span><textarea id="tch" dir="ltr" style="margin:8px 0">${esc(tLines())}</textarea><button class="pri" data-a="tsave">حفظ</button></div>`:''}`;
@@ -264,7 +336,6 @@ function render(){
       <b>السنة الدراسية:</b>
       <input data-k="examyr" value="${esc(examYear)}" style="width:80px;${sel}">
       ${clsList.length?`<select data-k="excls" style="${sel}"><option value="">كل الفصول (كل فصل منفصل)</option>${clsList.map(c=>`<option value="${esc(c)}"${c===exCls?' selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
-      <button data-a="exsort"${exSort?' class="pri"':''}>ترتيب حسب المعدل</button>
       <button class="pri" data-a="print">طباعة</button>
     </div>
     <div class="ponly"><h2 style="margin:0">مدرسة صلاح الدين الأيوبي لتحفيظ القرآن الكريم</h2><div>نتائج الامتحانات — السنة الدراسية ${esc(examYear)}</div></div>
@@ -319,7 +390,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a;if(!a)return;
   if(a==='prev'||a==='next'){wk.setDate(wk.getDate()+(a==='next'?7:-7));wk=new Date(wk);month=iso(wk).slice(0,7)}
   else if(a==='today'){wk=satOf(new Date());month=iso(wk).slice(0,7)}
-  else if(a==='print'){window.print();return}
+  else if(a==='print'){doPrint();return}
   else if(a==='clearmo2'){month2=''}
   else if(a==='out'){signOut(auth);return}
   else if(a==='install'){if(window.__deferredInstall){window.__deferredInstall.prompt();window.__deferredInstall.userChoice.then(()=>{window.__deferredInstall=null;$('installBtn').hidden=true});}return}
